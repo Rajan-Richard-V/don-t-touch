@@ -11,11 +11,30 @@
   canvas { width: min(100%, 520px); aspect-ratio: 4 / 5; background: #0a0d13; border: 1px solid #242c3d; border-radius: 6px; }
   button { background: transparent; color: #5ad1e6; border: 1px solid #5ad1e6; padding: 10px 18px; border-radius: 4px; font: 700 14px 'Space Grotesk', system-ui, sans-serif; cursor: pointer; }
   button:hover { background: rgba(90, 209, 230, .12); }
+  @media (orientation: landscape) {
+    body { padding: 8px 16px; gap: 6px; }
+    canvas { aspect-ratio: auto; width: min(100%, 1100px); height: calc(100dvh - 70px); }
+  }
+  #rotate { display: none; position: fixed; inset: 0; z-index: 10; background: #0a0d13; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center; }
+  #rotate p { margin: 0; max-width: 24ch; }
+  #rotate .t { font: 700 22px 'Space Grotesk', system-ui, sans-serif; color: #ffcf5c; }
+  #rotate .s { font: 14px/1.5 'Space Grotesk', system-ui, sans-serif; color: #93a0b6; }
+  #rotate .phone { width: 46px; height: 82px; border: 3px solid #5ad1e6; border-radius: 9px; position: relative; animation: turn 2.6s ease-in-out infinite; }
+  #rotate .phone::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: #5ad1e6; }
+  @keyframes turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (max-width: 700px) { #rotate:not(.off) { display: flex; } }
+  @media (prefers-reduced-motion: reduce) { #rotate .phone { animation: none; transform: rotate(-90deg); } }
   #msg { font: 12px 'JetBrains Mono', monospace; color: #93a0b6; max-width: 520px; text-align: center; min-height: 1em; }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
+<div id="rotate" role="dialog" aria-label="Rotate your phone">
+  <div class="phone" aria-hidden="true"></div>
+  <p class="t">Turn your phone sideways</p>
+  <p class="s">The birthday wish looks best in landscape. Switch off rotation lock if it does not turn.</p>
+  <button id="stay" type="button">Continue in portrait</button>
+</div>
 <div id="msg"></div>
 <button id="replay">Replay</button>
 
@@ -82,7 +101,7 @@ const INVERT       = false;         // true = swap light and dark if the face lo
     W = Math.floor(canvas.clientWidth); H = Math.floor(canvas.clientHeight);
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr;
-    CW = Math.max(4, Math.min(6, Math.floor(W / 96))); CH = Math.round(CW * 1.5);   // smaller digits on phones = more columns = clearer letters
+    CW = Math.max(4, Math.min(6, Math.floor(Math.min(W / 96, H / 80)))); CH = Math.round(CW * 1.5);   // smaller digits on phones = more columns = clearer letters
     cols = Math.floor(W / CW); rows = Math.floor(H / CH);
     offX = (W - cols * CW) / 2; offY = (H - rows * CH) / 2;
     var n = cols * rows, d;
@@ -129,7 +148,9 @@ const INVERT       = false;         // true = swap light and dark if the face lo
     m2.textAlign = 'center'; m2.textBaseline = 'middle'; m2.fillStyle = '#fff'; m2.strokeStyle = '#fff';
     function fit(t, w) { m2.font = '700 100px ' + face; return 100 * w / m2.measureText(t).width; }
     var nm = String(NAME || '').trim().toUpperCase();
-    var big = fit('BIRTHDAY', mc.width * 0.92);
+    var wide = mc.width / mc.height > 1.25;                       // landscape: HAPPY BIRTHDAY on one line
+    var words = wide ? ['HAPPY BIRTHDAY'] : ['HAPPY', 'BIRTHDAY'];
+    var big = fit(words[words.length - 1], mc.width * 0.92);
     var SY = 1.7;      // stretch letters taller so curves like S and R keep enough rows
     var NGAP = 0.16;   // gap between name letters, as a fraction of the letter size
     function nameWidth100() {
@@ -138,19 +159,24 @@ const INVERT       = false;         // true = swap light and dark if the face lo
       return w + 100 * NGAP * (nm.length - 1);
     }
     var nmSize = nm ? Math.min(big * 0.85, 100 * (mc.width * 0.92) / nameWidth100()) : 0;
-    var rowH = big * SY, nameH = nmSize * SY;
-    var LG = rowH * 0.3;   // extra space between the text lines
-    var total = rowH * 2 + LG + (nm ? LG + nameH * 1.5 : 0);
-    var top = (mc.height - total) / 2;
+    var rowH, nameH, LG, total;
+    function calc() {
+      rowH = big * SY; nameH = nmSize * SY; LG = rowH * 0.3;   // LG = extra space between the text lines
+      total = words.length * rowH + (words.length - 1) * LG + (nm ? LG + nameH : 0);
+    }
+    calc();
+    var kFit = Math.min(1, mc.height * 0.86 / total);
+    if (kFit < 1) { big *= kFit; nmSize *= kFit; calc(); }
     function line(t, size, yc) {
       m2.save(); m2.translate(0, yc); m2.scale(1, SY);
       m2.font = '700 ' + size + 'px ' + face; m2.lineWidth = size * 0.05;
       m2.strokeText(t, mc.width / 2, 0); m2.fillText(t, mc.width / 2, 0); m2.restore();
     }
-    line('HAPPY', big, top + rowH * 0.5); line('BIRTHDAY', big, top + rowH * 1.5 + LG);
+    var yy0 = (mc.height - total) / 2;
+    for (var wi = 0; wi < words.length; wi++) { line(words[wi], big, yy0 + rowH / 2); yy0 += rowH + LG; }
     if (nm) {
       // name drawn letter by letter with clear gaps, so double letters (EE) stay separate
-      m2.save(); m2.translate(0, top + rowH * 2 + LG * 2 + nameH * 0.85); m2.scale(1, SY);
+      m2.save(); m2.translate(0, yy0 + nameH / 2); m2.scale(1, SY);
       m2.font = '700 ' + nmSize + 'px ' + face; m2.textAlign = 'left'; m2.lineWidth = nmSize * 0.03;
       var gap = nmSize * NGAP, tw = 0, q2;
       for (q2 = 0; q2 < nm.length; q2++) tw += m2.measureText(nm[q2]).width;
@@ -238,11 +264,12 @@ const INVERT       = false;         // true = swap light and dark if the face lo
   }
 
   document.getElementById('replay').addEventListener('click', restart);
-  var rsTimer = 0, lastW = canvas.clientWidth;
+  document.getElementById('stay').addEventListener('click', function () { document.getElementById('rotate').classList.add('off'); restart(); });
+  var rsTimer = 0, lastW = canvas.clientWidth, lastH = canvas.clientHeight;
   window.addEventListener('resize', function () {
     clearTimeout(rsTimer);
     rsTimer = setTimeout(function () {
-      if (Math.abs(canvas.clientWidth - lastW) > 4) { lastW = canvas.clientWidth; restart(); }
+      if (Math.abs(canvas.clientWidth - lastW) > 4 || Math.abs(canvas.clientHeight - lastH) > 4) { lastW = canvas.clientWidth; lastH = canvas.clientHeight; restart(); }
     }, 250);
   });
 
