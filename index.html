@@ -82,6 +82,7 @@ const INVERT       = false;         // true = swap light and dark if the face lo
     W = Math.floor(canvas.clientWidth); H = Math.floor(canvas.clientHeight);
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr;
+    CW = Math.max(4, Math.min(6, Math.floor(W / 96))); CH = Math.round(CW * 1.5);   // smaller digits on phones = more columns = clearer letters
     cols = Math.floor(W / CW); rows = Math.floor(H / CH);
     offX = (W - cols * CW) / 2; offY = (H - rows * CH) / 2;
     var n = cols * rows, d;
