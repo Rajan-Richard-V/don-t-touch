@@ -8,16 +8,11 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0a0d13; color: #e8edf5; font-family: 'Space Grotesk', system-ui, sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; box-sizing: border-box; }
-  canvas { width: min(100%, 520px); aspect-ratio: 4 / 5; background: #0a0d13; border: 1px solid #242c3d; border-radius: 6px; }
+  canvas { width: min(100%, 520px, calc((100dvh - 170px) * 0.8)); aspect-ratio: 4 / 5; background: #0a0d13; border: 1px solid #242c3d; border-radius: 6px; }
   button { background: transparent; color: #5ad1e6; border: 1px solid #5ad1e6; padding: 10px 18px; border-radius: 4px; font: 700 14px 'Space Grotesk', system-ui, sans-serif; cursor: pointer; }
   button:hover { background: rgba(90, 209, 230, .12); }
-  @media (orientation: landscape) {
-    body { padding: 8px 16px; gap: 6px; }
-    canvas { aspect-ratio: auto; width: min(100%, 1100px); height: calc(100dvh - 100px); }
-  }
   #wish { margin: 0; max-width: 520px; min-height: 2.8em; text-align: center; font: 600 16px/1.4 'Space Grotesk', system-ui, sans-serif; color: #ffcf5c; opacity: 0; transform: translateY(6px); transition: opacity 1s ease, transform 1s ease; }
   #wish.show { opacity: 1; transform: none; }
-  @media (orientation: landscape) { #wish { max-width: 900px; min-height: 1.4em; font-size: 15px; } }
   #msg { font: 12px 'JetBrains Mono', monospace; color: #93a0b6; max-width: 520px; text-align: center; min-height: 1em; }
 </style>
 </head>
@@ -139,8 +134,7 @@ const WISH         = "Wishing you a year full of joy, laughter and everything yo
     m2.textAlign = 'center'; m2.textBaseline = 'middle'; m2.fillStyle = '#fff'; m2.strokeStyle = '#fff';
     function fit(t, w) { m2.font = '700 100px ' + face; return 100 * w / m2.measureText(t).width; }
     var nm = String(NAME || '').trim().toUpperCase();
-    var wide = mc.width / mc.height > 1.25;                       // landscape: HAPPY BIRTHDAY on one line
-    var words = wide ? ['HAPPY BIRTHDAY'] : ['HAPPY', 'BIRTHDAY'];
+    var words = ['HAPPY', 'BIRTHDAY'];
     var SY = 1.7;      // stretch letters taller so curves like S and R keep enough rows
     var WGAP = 0.14;   // space between letters of HAPPY BIRTHDAY, as a fraction of the letter size
     var NGAP = 0.22;   // space between letters of the name
@@ -250,16 +244,11 @@ const WISH         = "Wishing you a year full of joy, laughter and everything yo
     if (!wishShown && WISH && t > TRANS + TD + 0.8) { wishShown = true; wishEl.classList.add('show'); }
     raf = requestAnimationFrame(loop);
   }
-  var lastMode = null, stayPortrait = false;
-  function portraitPhone() { return window.matchMedia('(orientation: portrait) and (max-width: 700px)').matches && !stayPortrait; }
   function restart() {
     cancelAnimationFrame(raf); wishShown = false; wishEl.classList.remove('show');
-    if (window.matchMedia('(orientation: landscape)').matches) stayPortrait = false;
-    var pp = portraitPhone(), fromRotate = lastMode === 'p' && !pp;
-    lastMode = pp ? 'p' : 'l';
-    TRANS = pp ? 1e9 : (fromRotate ? 2.4 : 5.2);   // portrait phone: the photo stays, the wish waits for landscape
+    TRANS = 5.2;   // photo first, then it turns into the wish
     build();
-    if (reduced) { frame(pp ? 6 : TRANS + TD + 5, false); if (!pp && WISH) wishEl.classList.add('show'); return; }
+    if (reduced) { frame(TRANS + TD + 5, false); if (WISH) wishEl.classList.add('show'); return; }
     startT = performance.now(); raf = requestAnimationFrame(loop);
   }
 
