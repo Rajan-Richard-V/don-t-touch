@@ -13,13 +13,17 @@
   button:hover { background: rgba(90, 209, 230, .12); }
   @media (orientation: landscape) {
     body { padding: 8px 16px; gap: 6px; }
-    canvas { aspect-ratio: auto; width: min(100%, 1100px); height: calc(100dvh - 70px); }
+    canvas { aspect-ratio: auto; width: min(100%, 1100px); height: calc(100dvh - 100px); }
   }
+  #wish { margin: 0; max-width: 520px; min-height: 2.8em; text-align: center; font: 600 16px/1.4 'Space Grotesk', system-ui, sans-serif; color: #ffcf5c; opacity: 0; transform: translateY(6px); transition: opacity 1s ease, transform 1s ease; }
+  #wish.show { opacity: 1; transform: none; }
+  @media (orientation: landscape) { #wish { max-width: 900px; min-height: 1.4em; font-size: 15px; } }
   #msg { font: 12px 'JetBrains Mono', monospace; color: #93a0b6; max-width: 520px; text-align: center; min-height: 1em; }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
+<p id="wish"></p>
 <div id="msg"></div>
 <button id="replay">Replay</button>
 
@@ -30,6 +34,7 @@ const NAME         = "JAYASHREE";   // shown under HAPPY BIRTHDAY, e.g. "PRIYA".
 const KEEP_COLOURS = true;          // true = every 1 and 0 uses the exact colour of the photo, false = one cyan colour
 const BRIGHTEN     = 1.3;           // 1 = exact colour as is, 1.3 = slightly brighter (digits are thin, so they look darker than the photo)
 const INVERT       = false;         // true = swap light and dark if the face looks too dim
+const WISH         = "Wishing you a year full of joy, laughter and everything your heart hopes for.";   // appears under the picture when the animation ends. Leave "" for none.
 /* ============================== */
 
 /*
@@ -52,7 +57,8 @@ const INVERT       = false;         // true = swap light and dark if the face lo
   var canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
   var msg = document.getElementById('msg');
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var srcImg = null, startT = 0, raf = 0;
+  var srcImg = null, startT = 0, raf = 0, wishEl = document.getElementById('wish'), wishShown = false;
+  wishEl.textContent = WISH;
   var W, H, dpr, cols, rows, offX, offY, B, cs, mask, chars, delay, start0, speed, particles = [];
 
   // Fallback portrait, used only when PHOTO_SRC cannot be read
@@ -238,17 +244,22 @@ const INVERT       = false;         // true = swap light and dark if the face lo
     ctx.globalAlpha = 1;
   }
 
-  function loop(now) { frame((now - startT) / 1000, true); raf = requestAnimationFrame(loop); }
+  function loop(now) {
+    var t = (now - startT) / 1000;
+    frame(t, true);
+    if (!wishShown && WISH && t > TRANS + TD + 0.8) { wishShown = true; wishEl.classList.add('show'); }
+    raf = requestAnimationFrame(loop);
+  }
   var lastMode = null, stayPortrait = false;
   function portraitPhone() { return window.matchMedia('(orientation: portrait) and (max-width: 700px)').matches && !stayPortrait; }
   function restart() {
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); wishShown = false; wishEl.classList.remove('show');
     if (window.matchMedia('(orientation: landscape)').matches) stayPortrait = false;
     var pp = portraitPhone(), fromRotate = lastMode === 'p' && !pp;
     lastMode = pp ? 'p' : 'l';
     TRANS = pp ? 1e9 : (fromRotate ? 2.4 : 5.2);   // portrait phone: the photo stays, the wish waits for landscape
     build();
-    if (reduced) { frame(pp ? 6 : TRANS + TD + 5, false); return; }
+    if (reduced) { frame(pp ? 6 : TRANS + TD + 5, false); if (!pp && WISH) wishEl.classList.add('show'); return; }
     startT = performance.now(); raf = requestAnimationFrame(loop);
   }
 
